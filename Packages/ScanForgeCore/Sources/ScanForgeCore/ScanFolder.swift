@@ -28,6 +28,9 @@ public struct ScanFolder: Sendable, Hashable, Identifiable {
 
     public var models: URL { root.appendingPathComponent("Models", isDirectory: true) }
 
+    /// Below this, Object Capture usually lacks the overlap for a detailed model.
+    public static let recommendedImageCount = 60
+
     public var imageCount: Int {
         let files = (try? FileManager.default.contentsOfDirectory(at: images, includingPropertiesForKeys: nil)) ?? []
         return files.filter { Self.imageExtensions.contains($0.pathExtension.lowercased()) }.count

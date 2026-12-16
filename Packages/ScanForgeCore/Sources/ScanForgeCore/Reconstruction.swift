@@ -60,7 +60,22 @@ public struct ReconstructionOptions: Sendable {
 
 public enum ReconstructionEvent: Sendable {
     case progress(fraction: Double, stage: String?, remaining: TimeInterval?)
+    case skippedImage(Int)
     case warning(String)
+}
+
+extension PhotogrammetrySession.Output.ProcessingStage {
+    public var title: String {
+        switch self {
+        case .preProcessing: "Preparing images"
+        case .imageAlignment: "Aligning images"
+        case .pointCloudGeneration: "Building point cloud"
+        case .meshGeneration: "Building mesh"
+        case .textureMapping: "Applying texture"
+        case .optimization: "Optimizing model"
+        @unknown default: "Processing"
+        }
+    }
 }
 
 public enum ReconstructionError: Error, LocalizedError {
@@ -125,7 +140,7 @@ public enum Reconstructor {
                     onEvent(.progress(fraction: fraction, stage: nil, remaining: nil))
                 case .requestProgressInfo(_, let info):
                     onEvent(.progress(
-                        fraction: -1, stage: info.processingStage.map { "\($0)" },
+                        fraction: -1, stage: info.processingStage?.title,
                         remaining: info.estimatedRemainingTime))
                 case .requestComplete(_, .modelFile(let url)):
                     result = url
@@ -136,7 +151,7 @@ public enum Reconstructor {
                 case .invalidSample(let id, let reason):
                     onEvent(.warning("Image \(id) ignored: \(reason)"))
                 case .skippedSample(let id):
-                    onEvent(.warning("Image \(id) skipped"))
+                    onEvent(.skippedImage(id))
                 case .automaticDownsampling:
                     onEvent(.warning("Images were downsampled to fit in memory; detail will be lower."))
                 case .stitchingIncomplete:
