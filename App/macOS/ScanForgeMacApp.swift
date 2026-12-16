@@ -27,6 +27,8 @@ final class LibraryModel {
     }
 
     func open(_ url: URL) -> ScanFolder {
+        // The sandbox only grants the folder the user picked; access lasts until the app quits.
+        _ = url.startAccessingSecurityScopedResource()
         let scan = ScanFolder(root: url)
         if !openedFolders.contains(scan) { openedFolders.insert(scan, at: 0) }
         return scan
