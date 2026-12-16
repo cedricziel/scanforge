@@ -35,6 +35,17 @@ import Testing
         #expect(abs(printable.bounds.size.z - 50) < 0.01)
     }
 
+    /// Photo sets without LiDAR depth come out at an arbitrary scale; the user fixes it by
+    /// entering one real measurement.
+    @Test func scaleForLongestSideSetsRealSize() {
+        var stretched = cube
+        stretched.vertices = stretched.vertices.map { $0 * SIMD3(4, 1, 1) }
+        let scale = stretched.scale(toLongestSide: 80)
+        let size = stretched.preparedForPrinting(scale: scale).bounds.size
+        #expect(abs(size.x - 80) < 0.01)
+        #expect(abs(size.z - 20) < 0.01)
+    }
+
     @Test func binarySTLHasHeaderCountAndFiftyBytesPerTriangle() {
         let data = STLWriter.data(for: cube)
         #expect(cube.triangleCount == 12)

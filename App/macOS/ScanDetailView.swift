@@ -144,7 +144,7 @@ private struct ModelsPane: View {
 private struct ModelPreview: View {
     let url: URL
     @State private var mesh: TriangleMesh?
-    @State private var scale = 1.0
+    @State private var longestSide: Double?
     @State private var status: String?
 
     var body: some View {
@@ -162,11 +162,12 @@ private struct ModelPreview: View {
 
             Form {
                 if let mesh {
-                    let size = mesh.preparedForPrinting(scale: Float(scale)).bounds.size
+                    let size = mesh.preparedForPrinting(scale: scale).bounds.size
                     LabeledContent("Size for printing", value: String(format: "%.1f × %.1f × %.1f mm", size.x, size.y, size.z))
                     LabeledContent("Triangles", value: mesh.triangleCount.formatted())
                 }
-                TextField("Scale", value: $scale, format: .number)
+                TextField("Longest side (mm)", value: $longestSide, format: .number, prompt: Text("as captured"))
+                    .help("LiDAR captures from iPhone have real size. Photo-only sets do not: measure the object and enter its longest side.")
                 HStack {
                     ForEach(PrintFormat.allCases, id: \.self) { format in
                         Button("Export \(format.rawValue.uppercased())") { export(format) }
@@ -184,10 +185,15 @@ private struct ModelPreview: View {
         }
     }
 
+    private var scale: Float {
+        guard let mesh, let longestSide, longestSide > 0 else { return 1 }
+        return mesh.scale(toLongestSide: Float(longestSide))
+    }
+
     private func export(_ format: PrintFormat) {
         guard let mesh else { return }
         let output = url.deletingPathExtension().appendingPathExtension(format.rawValue)
-        let printable = mesh.preparedForPrinting(scale: Float(scale))
+        let printable = mesh.preparedForPrinting(scale: scale)
         let name = url.deletingPathExtension().lastPathComponent
         status = "Exporting…"
         Task {

@@ -1,11 +1,12 @@
 import Foundation
 import ScanForgeCore
+import Synchronization
 
 let usage = """
     usage:
       scanforge reconstruct <scan-or-photo-folder> [--preset preview|print|printMax|visual]
                             [--unordered] [--high-sensitivity] [--no-masking] [--out model.usdz]
-      scanforge export <model.usdz> [--format stl|3mf] [--scale 1.0] [--out file]
+      scanforge export <model.usdz> [--format stl|3mf] [--scale 1.0 | --longest <mm>] [--out file]
       scanforge info <model>
     """
 
@@ -53,13 +54,22 @@ case "reconstruct":
     print("\(scan.imageCount) images, preset \(options.preset.rawValue), checkpoint: \(scan.checkpoint != nil)")
     let started = Date()
     do {
+        let shown = Mutex((stage: "", decile: -1))
         let url = try await Reconstructor.run(scan: scan, output: output, options: options) { event in
             switch event {
-            case .progress(let fraction, let stage, let remaining):
-                var line = fraction >= 0 ? String(format: "%5.1f%%", fraction * 100) : "      "
-                if let stage { line += " \(stage)" }
-                if let remaining { line += String(format: " (~%.0fs left)", remaining) }
-                print(line)
+            case .progress(let fraction, let stage, _):
+                // Progress arrives many times a second; print only when the stage or 10% step changes.
+                let line: String? = shown.withLock { last in
+                    if let stage, stage != last.stage {
+                        last.stage = stage
+                        return stage
+                    }
+                    let decile = Int(fraction * 10)
+                    guard fraction >= 0, decile > last.decile else { return nil }
+                    last.decile = decile
+                    return "\(decile * 10)%"
+                }
+                if let line { print(line) }
             case .warning(let message):
                 print("warning: \(message)")
             }
@@ -73,12 +83,15 @@ case "reconstruct":
 
 case "export":
     let format = PrintFormat(rawValue: option("--format") ?? "stl") ?? .stl
-    let scale = Float(option("--scale") ?? "1") ?? 1
+    var scale = Float(option("--scale") ?? "1") ?? 1
+    let longest = option("--longest").flatMap(Float.init)
     let out = option("--out")
     guard let path = args.first else { fail(usage) }
     let input = URL(fileURLWithPath: path)
     do {
-        let mesh = try MeshLoader.load(input).preparedForPrinting(scale: scale)
+        let loaded = try MeshLoader.load(input)
+        if let longest { scale = loaded.scale(toLongestSide: longest) }
+        let mesh = loaded.preparedForPrinting(scale: scale)
         let output = out.map { URL(fileURLWithPath: $0) }
             ?? input.deletingPathExtension().appendingPathExtension(format.rawValue)
         try format.data(for: mesh, name: input.deletingPathExtension().lastPathComponent).write(to: output)

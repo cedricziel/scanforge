@@ -41,6 +41,13 @@ public struct TriangleMesh: Sendable {
         return out
     }
 
+    /// The `scale` for `preparedForPrinting` that makes the longest side `millimetres` long.
+    public func scale(toLongestSide millimetres: Float) -> Float {
+        let size = preparedForPrinting().bounds.size
+        let longest = Swift.max(size.x, size.y, size.z)
+        return longest > 0 ? millimetres / longest : 1
+    }
+
     public struct Bounds: Sendable, Equatable {
         public var min: SIMD3<Float>
         public var max: SIMD3<Float>

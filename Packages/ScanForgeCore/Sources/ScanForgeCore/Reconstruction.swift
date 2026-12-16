@@ -67,9 +67,16 @@ public enum ReconstructionError: Error, LocalizedError {
     case unsupported
     case noModel
     case cancelled
+    case session(PhotogrammetrySession.Error)
 
     public var errorDescription: String? {
         switch self {
+        case .session(.invalidImages(let url)): "No usable images in \(url.path)."
+        case .session(.invalidOutput(let url)): "Cannot write the model to \(url.path)."
+        case .session(.insufficientStorage(let bytes)):
+            "Not enough disk space: needs \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))."
+        case .session(let error):
+            "Reconstruction failed (\(error)). The images may not overlap enough to align."
         case .unsupported: "Photogrammetry is not supported on this Mac."
         case .noModel: "Reconstruction finished without producing a model."
         case .cancelled: "Reconstruction was cancelled."
@@ -79,6 +86,16 @@ public enum ReconstructionError: Error, LocalizedError {
 
 public enum Reconstructor {
     public static var isSupported: Bool { PhotogrammetrySession.isSupported }
+
+    private static func makeSession(
+        input: URL, configuration: PhotogrammetrySession.Configuration
+    ) throws -> PhotogrammetrySession {
+        do {
+            return try PhotogrammetrySession(input: input, configuration: configuration)
+        } catch let error as PhotogrammetrySession.Error {
+            throw ReconstructionError.session(error)
+        }
+    }
 
     /// Runs one reconstruction and writes a USDZ to `output`.
     public static func run(
@@ -95,7 +112,9 @@ public enum Reconstructor {
 
         try FileManager.default.createDirectory(
             at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
-        nonisolated(unsafe) let session = try PhotogrammetrySession(input: scan.images, configuration: configuration)
+        // The session refuses to overwrite; a re-run with the same preset replaces the old model.
+        try? FileManager.default.removeItem(at: output)
+        nonisolated(unsafe) let session = try makeSession(input: scan.images, configuration: configuration)
 
         return try await withTaskCancellationHandler {
             try session.process(requests: [.modelFile(url: output, detail: options.preset.detail)])
@@ -110,6 +129,8 @@ public enum Reconstructor {
                         remaining: info.estimatedRemainingTime))
                 case .requestComplete(_, .modelFile(let url)):
                     result = url
+                case .requestError(_, let error as PhotogrammetrySession.Error):
+                    throw ReconstructionError.session(error)
                 case .requestError(_, let error):
                     throw error
                 case .invalidSample(let id, let reason):
