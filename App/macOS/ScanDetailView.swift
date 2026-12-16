@@ -114,7 +114,7 @@ struct ScanDetailView: View {
                     }
                     if !model.skippedImages.isEmpty {
                         DisclosureGroup {
-                            Text("Images \(model.skippedImages.sorted().map(String.init).formatted(.list(type: .and))). "
+                            Text("Photogrammetry sample IDs \(model.skippedImages.sorted().map(String.init).formatted(.list(type: .and))). "
                                 + "Skipped images are usually blurry or overlap too little with their neighbours.")
                                 .font(.callout).foregroundStyle(.secondary)
                         } label: {
