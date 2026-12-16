@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/cedricziel/scanforge/compare/v0.2.0...v0.2.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **mac:** clearer reconstruction feedback ([#9](https://github.com/cedricziel/scanforge/issues/9)) ([d566fe8](https://github.com/cedricziel/scanforge/commit/d566fe8c1e94607c236c07619a25e1fe7b777d88))
+
 ## [0.2.0](https://github.com/cedricziel/scanforge/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 
