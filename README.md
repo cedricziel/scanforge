@@ -131,7 +131,7 @@ Preview takes about 30 seconds on the author's Mac. The shapes need only a few t
 
 ## Releases
 
-Merging the release-please PR tags a release and uploads both apps to TestFlight for internal testers (`.github/workflows/testflight.yml`, fastlane lanes `ios release` and `mac release`). Run the TestFlight workflow by hand to upload the current `main` without a release. Signing uses match; `bundle exec fastlane bootstrap_signing` creates the profiles once, and `scripts/setup-ci-secrets.sh` sets the CI secrets from 1Password.
+Merging the release-please PR tags a release and uploads both apps to TestFlight for internal testers (`.github/workflows/testflight.yml`, fastlane lanes `ios release` and `mac release`). Run the TestFlight workflow by hand to upload the current `main` without a release. Signing uses match; `scripts/fastlane-local.sh bootstrap_signing` creates the profiles once, and `scripts/setup-ci-secrets.sh` sets the CI secrets from 1Password.
 
 ## Known limits
 
