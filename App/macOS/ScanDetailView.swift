@@ -12,6 +12,7 @@ final class ReconstructionModel {
     private(set) var stage: String?
     private(set) var remaining: TimeInterval?
     private(set) var warnings: [String] = []
+    private(set) var skippedImages: [Int] = []
     private(set) var models: [URL] = []
     private(set) var downloading = false
     var errorMessage: String?
@@ -27,6 +28,9 @@ final class ReconstructionModel {
         running = true
         fraction = 0
         warnings = []
+        skippedImages = []
+        stage = nil
+        remaining = nil
         errorMessage = nil
         let scan = scan, options = options
         task = Task {
@@ -58,6 +62,8 @@ final class ReconstructionModel {
             if fraction >= 0 { self.fraction = fraction }
             if let stage { self.stage = stage }
             if let remaining { self.remaining = remaining }
+        case .skippedImage(let id):
+            if !skippedImages.contains(id) { skippedImages.append(id) }
         case .warning(let message):
             if !warnings.contains(message) { warnings.append(message) }
         }
@@ -76,7 +82,12 @@ struct ScanDetailView: View {
         HSplitView {
             Form {
                 Section(model.scan.name) {
-                    LabeledContent("Images", value: "\(model.scan.imageCount)")
+                    LabeledContent("Images") {
+                        Text("\(imageCount)")
+                        if imageCount < ScanFolder.recommendedImageCount {
+                            Text("Few images: aim for \(ScanFolder.recommendedImageCount) or more")
+                        }
+                    }
                     LabeledContent("iPhone checkpoint", value: model.scan.checkpoint == nil ? "none" : "yes, reused")
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.scan.root]) }
                 }
@@ -101,6 +112,16 @@ struct ScanDetailView: View {
                             .keyboardShortcut(.defaultAction)
                             .disabled(model.scan.imageCount == 0 || !Reconstructor.isSupported)
                     }
+                    if !model.skippedImages.isEmpty {
+                        DisclosureGroup {
+                            Text("Images \(model.skippedImages.sorted().map(String.init).formatted(.list(type: .and))). "
+                                + "Skipped images are usually blurry or overlap too little with their neighbours.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        } label: {
+                            Label("\(model.skippedImages.count) of \(imageCount) images skipped", systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                        }
+                    }
                     ForEach(model.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                     if let error = model.errorMessage { Label(error, systemImage: "xmark.octagon").foregroundStyle(.red) }
                 }
@@ -110,12 +131,14 @@ struct ScanDetailView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(minWidth: 320, idealWidth: 360, maxWidth: 420)
+            .frame(minWidth: 320, idealWidth: 360, maxWidth: 420, maxHeight: .infinity)
 
             ModelsPane(models: model.models)
-                .frame(minWidth: 400)
+                .frame(minWidth: 400, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+
+    private var imageCount: Int { model.scan.imageCount }
 }
 
 private struct ModelsPane: View {

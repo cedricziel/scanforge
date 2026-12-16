@@ -70,6 +70,8 @@ case "reconstruct":
                     return "\(decile * 10)%"
                 }
                 if let line { print(line) }
+            case .skippedImage(let id):
+                print("warning: image \(id) skipped")
             case .warning(let message):
                 print("warning: \(message)")
             }
