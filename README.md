@@ -133,5 +133,4 @@ Preview takes about 30 seconds on the author's Mac. The shapes need only a few t
 
 - No on-device reconstruction.
 - No hole filling or mesh repair. If you did not flip the object, the underside stays open.
-- The Mac app is not sandboxed.
 - The apps have no tests. Only `ScanForgeCore` does.
