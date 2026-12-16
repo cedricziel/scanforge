@@ -1,0 +1,10 @@
+[marketplaces.cedricziel]
+source_type = "git"
+source = "https://github.com/cedricziel/claude-plugins.git"
+ref = "bc6cd3eacff296c813cc1e6ba664c70762cea6c2"
+
+[plugins."common@cedricziel"]
+enabled = true
+
+[plugins."oss@cedricziel"]
+enabled = true
