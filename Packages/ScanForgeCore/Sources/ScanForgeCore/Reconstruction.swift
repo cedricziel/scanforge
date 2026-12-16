@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import RealityKit
 
@@ -136,3 +137,4 @@ public enum Reconstructor {
         }
     }
 }
+#endif

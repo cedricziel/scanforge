@@ -1,0 +1,92 @@
+name: ScanForge
+
+options:
+  bundleIdPrefix: com.cedricziel
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: WPW3QSLZ2F
+    CODE_SIGN_STYLE: Automatic
+    PRODUCT_BUNDLE_IDENTIFIER: com.cedricziel.scanforge
+    GENERATE_INFOPLIST_FILE: "NO"
+
+packages:
+  ScanForgeCore:
+    path: Packages/ScanForgeCore
+
+targets:
+  ScanForgeiOS:
+    type: application
+    platform: iOS
+    sources: [App/iOS]
+    dependencies:
+      - package: ScanForgeCore
+        product: ScanForgeCore
+    settings:
+      base:
+        PRODUCT_NAME: ScanForge
+        TARGETED_DEVICE_FAMILY: "1,2"
+    entitlements:
+      path: App/iOS/ScanForge.entitlements
+      properties: &icloud
+        com.apple.developer.icloud-container-identifiers:
+          [iCloud.com.cedricziel.scanforge]
+        com.apple.developer.ubiquity-container-identifiers:
+          [iCloud.com.cedricziel.scanforge]
+        com.apple.developer.icloud-services: [CloudDocuments]
+    info:
+      path: App/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: ScanForge
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        NSCameraUsageDescription: ScanForge uses the camera and LiDAR to photograph objects for 3D reconstruction.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          [
+            UIInterfaceOrientationPortrait,
+            UIInterfaceOrientationLandscapeLeft,
+            UIInterfaceOrientationLandscapeRight,
+          ]
+        NSUbiquitousContainers: &containers
+          iCloud.com.cedricziel.scanforge:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: ScanForge
+            NSUbiquitousContainerSupportedFolderLevels: Any
+
+  ScanForgeMac:
+    type: application
+    platform: macOS
+    sources: [App/macOS]
+    dependencies:
+      - package: ScanForgeCore
+        product: ScanForgeCore
+    settings:
+      base:
+        PRODUCT_NAME: ScanForge
+    entitlements:
+      path: App/macOS/ScanForge.entitlements
+      properties: *icloud
+    info:
+      path: App/macOS/Info.plist
+      properties:
+        CFBundleDisplayName: ScanForge
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.graphics-design
+        NSUbiquitousContainers: *containers

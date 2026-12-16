@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ScanForgeCore",
-    platforms: [.iOS("26.0"), .macOS("26.0")],
+    platforms: [.iOS("27.0"), .macOS("27.0")],
     products: [
         .library(name: "ScanForgeCore", targets: ["ScanForgeCore"]),
         .executable(name: "scanforge", targets: ["scanforge"]),

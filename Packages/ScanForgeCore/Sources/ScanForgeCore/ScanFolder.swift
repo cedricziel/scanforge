@@ -33,9 +33,11 @@ public struct ScanFolder: Sendable, Hashable, Identifiable {
         return files.filter { Self.imageExtensions.contains($0.pathExtension.lowercased()) }.count
     }
 
+    #if os(macOS)
     public func modelURL(for preset: ReconstructionPreset) -> URL {
         models.appendingPathComponent("\(name)-\(preset.rawValue).usdz")
     }
+    #endif
 
     public var existingModels: [URL] {
         let files = (try? FileManager.default.contentsOfDirectory(
