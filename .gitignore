@@ -7,3 +7,8 @@ DerivedData/
 build/
 *.ipa
 *.xcarchive
+fastlane/.env
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
+.bundle/

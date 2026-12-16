@@ -26,6 +26,7 @@ packages:
 targets:
   ScanForgeiOS:
     type: application
+    scheme: {}
     platform: iOS
     sources: [App/iOS]
     dependencies:
@@ -79,6 +80,7 @@ targets:
 
   ScanForgeMac:
     type: application
+    scheme: {}
     platform: macOS
     sources: [App/macOS]
     dependencies:

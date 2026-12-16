@@ -1,0 +1,191 @@
+opt_out_usage
+
+APP_IDENTIFIER = "com.cedricziel.scanforge"
+APP_NAME       = "ScanForge"
+TEAM_ID        = "WPW3QSLZ2F"
+PROJECT        = "ScanForge.xcodeproj"
+OUTPUT_DIR     = "build/fastlane"
+REPO_ROOT      = File.expand_path("..", __dir__)
+
+TARGETS = {
+  ios: {
+    target: "ScanForgeiOS",
+    match_platform: "ios",
+    upload_platform: "ios",
+    destination: "generic/platform=iOS",
+    artifact: "#{OUTPUT_DIR}/#{APP_NAME}.ipa",
+  },
+  mac: {
+    target: "ScanForgeMac",
+    match_platform: "macos",
+    upload_platform: "osx",
+    destination: "generic/platform=macOS",
+    artifact: "#{OUTPUT_DIR}/#{APP_NAME}.pkg",
+  },
+}.freeze
+
+before_all do
+  Dotenv.load(".env") if File.exist?(".env")
+  # Without setup_ci, codesign on macOS runners hangs on a keychain prompt.
+  setup_ci if is_ci
+end
+
+platform :ios do
+  desc "Build a signed App Store IPA without uploading"
+  lane(:build) { |options| build_target(:ios, options) }
+
+  desc "Build and upload to TestFlight (internal testers)"
+  lane(:release) { |options| release_target(:ios, options) }
+end
+
+platform :mac do
+  desc "Build a signed Mac App Store PKG without uploading"
+  lane(:build) { |options| build_target(:mac, options) }
+
+  desc "Build and upload to TestFlight (internal testers)"
+  lane(:release) { |options| release_target(:mac, options) }
+end
+
+desc "Register the bundle ID and check that the App Store Connect app exists (idempotent)"
+lane :register_bundle_id do
+  load_app_store_connect_api_key
+  if Spaceship::ConnectAPI::BundleId.find(APP_IDENTIFIER)
+    UI.success("Bundle ID #{APP_IDENTIFIER} is registered")
+  else
+    Spaceship::ConnectAPI::BundleId.create(name: APP_NAME, platform: "UNIVERSAL", identifier: APP_IDENTIFIER)
+    UI.success("Registered #{APP_IDENTIFIER}")
+  end
+  if Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+    UI.success("App Store Connect app exists")
+  else
+    UI.important("Create the app for #{APP_IDENTIFIER} in App Store Connect (iOS + macOS).")
+  end
+end
+
+desc "Create App Store signing certs and profiles for iOS and macOS via match (writes to the certificates repo)"
+lane :bootstrap_signing do |options|
+  api_key = load_app_store_connect_api_key
+  %w[ios macos].each do |platform|
+    params = {
+      type: "appstore",
+      platform: platform,
+      app_identifier: [APP_IDENTIFIER],
+      readonly: false,
+      force: options[:force].to_s == "true",
+      api_key: api_key
+    }
+    params[:additional_cert_types] = ["mac_installer_distribution"] if platform == "macos"
+    match(**params)
+  end
+end
+
+# Build number = commits reachable from HEAD: monotonic on main, never written back.
+def build_number
+  @build_number ||= sh("git rev-list --count HEAD", log: false).strip
+end
+
+def marketing_version
+  File.read(File.join(REPO_ROOT, "project.yml"))[/MARKETING_VERSION:\s*"([^"]+)"/, 1]
+end
+
+# What to Test: the version's CHANGELOG.md section, else commit subjects since the last tag.
+def changelog(version)
+  path = File.join(REPO_ROOT, "CHANGELOG.md")
+  if File.exist?(path)
+    section = File.read(path)[/^##\s*\[?#{Regexp.escape(version)}\]?.*?\n(.*?)(?=^##\s|\z)/m, 1].to_s.strip
+    return section unless section.empty?
+  end
+  last_tag = sh("git describe --tags --abbrev=0 2>/dev/null || true", log: false).strip
+  range = last_tag.empty? ? "HEAD" : "#{last_tag}..HEAD"
+  sh("git log --no-merges --pretty='- %s' #{range}", log: false).lines.first(20).join.strip
+end
+
+def build_target(key, _options)
+  t = TARGETS.fetch(key)
+  api_key = load_app_store_connect_api_key
+  version = marketing_version
+  UI.header("#{APP_NAME} #{key} #{version} (#{build_number})")
+
+  match_params = {
+    type: "appstore",
+    platform: t[:match_platform],
+    app_identifier: [APP_IDENTIFIER],
+    readonly: is_ci,
+    api_key: api_key
+  }
+  match_params[:additional_cert_types] = ["mac_installer_distribution"] if key == :mac
+  sync_code_signing(**match_params)
+
+  # The project is generated, so signing settings go onto a fresh copy.
+  sh("cd #{REPO_ROOT.shellescape} && xcodegen generate")
+  profile = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING].fetch(APP_IDENTIFIER)
+  update_code_signing_settings(
+    path: PROJECT,
+    targets: [t[:target]],
+    build_configurations: ["Release"],
+    use_automatic_signing: false,
+    team_id: TEAM_ID,
+    code_sign_identity: "Apple Distribution",
+    bundle_identifier: APP_IDENTIFIER,
+    profile_name: profile
+  )
+
+  build_app(
+    project: PROJECT,
+    scheme: t[:target],
+    configuration: "Release",
+    destination: t[:destination],
+    export_method: "app-store",
+    export_team_id: TEAM_ID,
+    export_options: {
+      provisioningProfiles: { APP_IDENTIFIER => profile },
+      iCloudContainerEnvironment: "Production"
+    },
+    output_directory: OUTPUT_DIR,
+    output_name: APP_NAME,
+    clean: true,
+    include_symbols: true,
+    xcargs: "MARKETING_VERSION=#{version.shellescape} CURRENT_PROJECT_VERSION=#{build_number.shellescape}"
+  )
+  version
+end
+
+def release_target(key, options)
+  t = TARGETS.fetch(key)
+  version = build_target(key, options)
+  notes = changelog(version)
+  params = {
+    api_key: load_app_store_connect_api_key,
+    app_identifier: APP_IDENTIFIER,
+    app_platform: t[:upload_platform],
+    skip_waiting_for_build_processing: true,
+    changelog: notes.empty? ? "Build #{version} (#{build_number})" : notes
+  }
+  params[key == :mac ? :pkg : :ipa] = t[:artifact]
+  upload_to_testflight(**params)
+end
+
+def load_app_store_connect_api_key
+  return @asc_api_key if @asc_api_key
+
+  env = ->(name) { ENV[name].to_s.strip.empty? ? nil : ENV[name] }
+  key_id, issuer_id = env.call("ASC_KEY_ID"), env.call("ASC_ISSUER_ID")
+  key_path, key_content = env.call("ASC_KEY_PATH"), env.call("ASC_KEY_CONTENT")
+  if key_id.nil? || issuer_id.nil? || (key_path.nil? && key_content.nil?)
+    UI.user_error!("Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH or ASC_KEY_CONTENT (GitHub secrets in CI, fastlane/.env locally).")
+  end
+
+  params = { key_id: key_id, issuer_id: issuer_id, in_house: false }
+  if key_path
+    params[:key_filepath] = key_path
+  else
+    params[:key_content] = key_content
+    params[:is_key_content_base64] =
+      key_content.match?(/\A[A-Za-z0-9+\/=\s]+\z/) && !key_content.include?("BEGIN PRIVATE KEY")
+  end
+  @asc_api_key = app_store_connect_api_key(**params)
+end
+
+error do |lane, exception|
+  UI.error("Lane #{lane} failed: #{exception.message}")
+end
