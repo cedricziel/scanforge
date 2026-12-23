@@ -14,6 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: cedricziel/claude-plugins/actions/update-plugin@bc6cd3eacff296c813cc1e6ba664c70762cea6c2 # main
+      - uses: cedricziel/claude-plugins/actions/update-plugin@b0e1d26e3989ea902370f401454abad8d98fa7e1 # main
         with:
           plugins: oss
